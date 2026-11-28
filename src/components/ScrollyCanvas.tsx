@@ -1,98 +1,75 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MotionValue, useMotionValueEvent } from "framer-motion";
+import { useEffect, useRef } from "react";
+import type { MotionValue } from "framer-motion";
+import { frameCount, getFrame, subscribeFrames } from "@/lib/scroll-frames";
 
-const FRAME_COUNT = 60; // 00 to 59
-
-const preloadImages = () => {
-  if (typeof window === "undefined") return [];
-  const images: HTMLImageElement[] = [];
-  for (let i = 0; i < FRAME_COUNT; i++) {
-    const frameIndex = i.toString().padStart(2, "0");
-    const img = new Image();
-    img.src = `/sequence/frame_${frameIndex}_delay-0.066s.png`;
-    images.push(img);
-  }
-  return images;
-};
-
-export default function ScrollyCanvas({
-  scrollYProgress,
-}: {
-  scrollYProgress: MotionValue<number>;
-}) {
+export default function ScrollyCanvas({ scrollYProgress }: { scrollYProgress: MotionValue<number> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [images, setImages] = useState<HTMLImageElement[]>([]);
 
   useEffect(() => {
-    const preloaded = preloadImages();
-    setImages(preloaded);
-
-    if (preloaded[0]) {
-      preloaded[0].onload = () => renderFrame(0, preloaded);
-    }
-  }, []);
-
-  const renderFrame = (index: number, imgArray: HTMLImageElement[]) => {
-    if (!canvasRef.current || !imgArray[index]) return;
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const ctx = canvas?.getContext("2d", { alpha: false });
+    if (!canvas || !ctx) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let raf: number | undefined;
+    let lastKey = "";
 
-    const img = imgArray[index];
-    
-    // Maintain correct internal resolution
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const imgRatio = img.width / img.height;
-    const canvasRatio = canvas.width / canvas.height;
-    let drawWidth, drawHeight, offsetX, offsetY;
-
-    if (canvasRatio > imgRatio) {
-      drawWidth = canvas.width;
-      drawHeight = canvas.width / imgRatio;
-      offsetX = 0;
-      offsetY = (canvas.height - drawHeight) / 2;
-    } else {
-      drawWidth = canvas.height * imgRatio;
-      drawHeight = canvas.height;
-      offsetX = (canvas.width - drawWidth) / 2;
-      offsetY = 0;
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Dark background for canvas itself as fallback
-    ctx.fillStyle = "#0a0a0a"; 
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
-  };
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    if (images.length > 0) {
-      const frameIndex = Math.min(
-        FRAME_COUNT - 1,
-        Math.max(0, Math.floor(latest * FRAME_COUNT))
-      );
-      renderFrame(frameIndex, images);
-    }
-  });
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (images.length > 0) {
-        const latest = scrollYProgress.get();
-        const frameIndex = Math.min(
-          FRAME_COUNT - 1,
-          Math.max(0, Math.floor(latest * FRAME_COUNT))
-        );
-        renderFrame(frameIndex, images);
+    function render() {
+      raf = undefined;
+      if (!canvas || !ctx) return;
+      const position = Math.min(1, Math.max(0, scrollYProgress.get())) * (frameCount - 1);
+      const lo = Math.floor(position);
+      const hi = Math.min(lo + 1, frameCount - 1);
+      let index = lo;
+      let first = getFrame(lo);
+      for (let gap = 1; !first && gap < frameCount; gap++) {
+        if (getFrame(lo + gap)) index = lo + gap;
+        else if (getFrame(lo - gap)) index = lo - gap;
+        else continue;
+        first = getFrame(index);
       }
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [images, scrollYProgress]);
+      if (!first) return;
+      const second = index === lo && lo !== hi && !reducedMotion.matches ? getFrame(hi) : undefined;
+      const mix = second ? Math.round((position - lo) * 48) / 48 : 0;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      const key = `${index}:${mix}:${width}:${height}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const scale = Math.max(width / first.naturalWidth, height / first.naturalHeight);
+      const w = first.naturalWidth * scale;
+      const h = first.naturalHeight * scale;
+      const x = (width - w) / 2;
+      const y = (height - h) / 2;
+      ctx.globalAlpha = 1;
+      ctx.drawImage(first, x, y, w, h);
+      if (second && mix > 0) {
+        ctx.globalAlpha = mix;
+        ctx.drawImage(second, x, y, w, h);
+        ctx.globalAlpha = 1;
+      }
+    }
 
-  return <canvas ref={canvasRef} className="absolute inset-0 z-0 h-full w-full object-cover bg-[#0a0a0a]" />;
+    const invalidate = () => {
+      if (raf === undefined) raf = requestAnimationFrame(render);
+    };
+    const stopFrames = subscribeFrames(invalidate);
+    const stopScroll = scrollYProgress.on("change", invalidate);
+    const resize = new ResizeObserver(invalidate);
+    resize.observe(canvas);
+    reducedMotion.addEventListener("change", invalidate);
+    return () => {
+      stopFrames();
+      stopScroll();
+      resize.disconnect();
+      reducedMotion.removeEventListener("change", invalidate);
+      if (raf !== undefined) cancelAnimationFrame(raf);
+    };
+  }, [scrollYProgress]);
+
+  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 z-0 h-full w-full object-cover bg-[#0a0a0a]" />;
 }

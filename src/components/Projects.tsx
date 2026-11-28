@@ -5,6 +5,20 @@ import { ArrowUpRight, Github, ExternalLink, Sparkles, Activity, AlertTriangle }
 
 const FEATURED_PROJECTS = [
   {
+    id: 6,
+    title: "Explainora",
+    category: "AI Engineering Capstone",
+    description: "Turns a question or an uploaded document into a narrated, animated explainer. Language models plan the lesson and its visuals; local code checks SVG layouts, times Kokoro narration, and renders the video on a CPU. The first scene can play while the rest render.",
+    techstack: ["Python", "React", "SVG", "Kokoro", "FFmpeg", "Supabase"],
+    image: "/Projects/explainora.webp",
+    link: "https://explainora.dev",
+    color: "from-emerald-400 via-teal-400 to-cyan-400",
+    icon: Activity,
+    installs: "Animated Explainers",
+    linkText: "Open Explainora",
+    isAIGeneratedImage: false
+  },
+  {
     id: 0,
     title: "ArchitectIQ",
     category: "Currently Building",
@@ -15,7 +29,7 @@ const FEATURED_PROJECTS = [
     github: "https://github.com/dhruvinhet/ArchitectIQ",
     color: "from-blue-400 via-indigo-400 to-purple-500",
     icon: Activity,
-    installs: "48+ Installs",
+    installs: "VS Code Extension",
     linkText: "View Marketplace",
     isAIGeneratedImage: false
   },
@@ -224,9 +238,9 @@ function FeaturedProjectCard({ project }: { project: any }) {
           <a href={project.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold uppercase tracking-wider text-xs md:text-sm transition-all duration-300 shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] hover:-translate-y-0.5">
             {project.linkText} <ArrowUpRight className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
           </a>
-          <a href={project.github} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center p-3.5 rounded-full bg-zinc-800 border border-zinc-700 hover:bg-white hover:text-black hover:border-white transition-all duration-300 text-zinc-300 hover:-translate-y-0.5">
-            <Github className="w-5 h-5" />
-          </a>
+          {project.github && <a aria-label={`${project.title} on GitHub`} href={project.github} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center p-3.5 rounded-full bg-zinc-800 border border-zinc-700 hover:bg-white hover:text-black hover:border-white transition-all duration-300 text-zinc-300 hover:-translate-y-0.5">
+            <Github className="w-5 h-5" aria-hidden="true" />
+          </a>}
         </div>
 
       </div>

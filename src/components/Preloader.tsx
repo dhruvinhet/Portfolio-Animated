@@ -3,48 +3,38 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-const FRAME_COUNT = 60; // Assuming 60 frames for ScrollyCanvas
+import { getIntroProgress, subscribeFrames } from "@/lib/scroll-frames";
 
 export default function Preloader() {
   const [loadingComplete, setLoadingComplete] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    let loadedCount = 0;
-    const imagesToLoad: HTMLImageElement[] = [];
-
-    const handleLoad = () => {
-      loadedCount++;
-      setProgress(Math.round((loadedCount / FRAME_COUNT) * 100));
-      if (loadedCount >= FRAME_COUNT) {
-        setTimeout(() => setLoadingComplete(true), 600);
-      }
-    };
-
-    // If there is no window, don't run
-    if (typeof window === "undefined") return;
-
-    // Block scrolling while preloader is active
+    let delay: ReturnType<typeof setTimeout> | undefined;
+    const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    // Start loading images into cache
-    for (let i = 0; i < FRAME_COUNT; i++) {
-        const frameIndex = i.toString().padStart(2, "0");
-        const img = new Image();
-        img.src = `/sequence/frame_${frameIndex}_delay-0.066s.png`;
-        img.onload = handleLoad;
-        img.onerror = handleLoad; // Count it anyway so we don't stall forever
-        imagesToLoad.push(img);
-    }
-    
-    // Fallback: If progress is stuck for 3+ sec, forcefully unmount to save user experience
-    const timeoutForce = setTimeout(() => {
-        setLoadingComplete(true);
-    }, 4000);
+    const restoreOverflow = () => { document.body.style.overflow = oldOverflow; };
+    const finish = () => {
+      unsubscribe();
+      clearTimeout(timeLimit);
+      if (delay !== undefined) clearTimeout(delay);
+      restoreOverflow();
+      setLoadingComplete(true);
+    };
+    const unsubscribe = subscribeFrames(() => {
+      const nextProgress = getIntroProgress();
+      setProgress(nextProgress);
+      if (nextProgress === 100 && delay === undefined) {
+        delay = setTimeout(finish, 250);
+      }
+    });
+    const timeLimit = setTimeout(finish, 1750);
 
     return () => {
-        document.body.style.overflow = "auto";
-        clearTimeout(timeoutForce);
+      unsubscribe();
+      clearTimeout(timeLimit);
+      if (delay !== undefined) clearTimeout(delay);
+      if (document.body.style.overflow === "hidden") restoreOverflow();
     };
   }, []);
 

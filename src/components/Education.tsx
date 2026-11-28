@@ -49,7 +49,7 @@ export default function Education() {
               
               <div className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-zinc-950 border border-zinc-800 shadow-inner">
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-zinc-200 font-medium">CGPA: 8.40/10</span>
+                <span className="text-zinc-200 font-medium">CGPA: 8.46/10</span>
               </div>
             </div>
           </motion.div>
